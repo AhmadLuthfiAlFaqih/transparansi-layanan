@@ -13,9 +13,9 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet">
     
-    <!-- Leaflet CSS & JS untuk Peta Interaktif -->
-    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin=""/>
-    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
+    <!-- Leaflet CSS & JS (Tanpa integrity hash agar tidak terblokir) -->
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 
     <!-- Lucide Icons -->
     <script src="https://unpkg.com/lucide@latest"></script>
@@ -59,6 +59,7 @@
         }
         #map {
             z-index: 10;
+            min-height: 380px;
         }
         .custom-div-icon {
             background: transparent;
@@ -66,10 +67,14 @@
         }
         @keyframes pulse-ring {
             0% { transform: scale(0.8); opacity: 0.8; }
-            100% { transform: scale(2.2); opacity: 0; }
+            100% { transform: scale(2.4); opacity: 0; }
         }
         .marker-pulse {
             animation: pulse-ring 2s cubic-bezier(0.215, 0.61, 0.355, 1) infinite;
+        }
+        .leaflet-popup-content-wrapper {
+            border-radius: 14px;
+            box-shadow: 0 10px 25px -5px rgba(15, 41, 58, 0.15);
         }
     </style>
 </head>
@@ -82,7 +87,7 @@
     <header class="bg-[#0f293a] text-white border-b border-slate-800">
         <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-6 pb-8">
             <div class="flex flex-wrap items-center justify-between gap-4 mb-8">
-                <a href="#" onclick="switchTab('dasbor')" class="flex items-center gap-3 group">
+                <a href="#" onclick="switchTab('dasbor'); return false;" class="flex items-center gap-3 group">
                     <div class="w-10 h-10 rounded-xl bg-teal-600 flex items-center justify-center font-display font-extrabold text-xl text-white shadow-lg shadow-teal-900/50 group-hover:bg-teal-500 transition">
                         T
                     </div>
@@ -274,7 +279,7 @@
                 <div id="map" class="w-full h-[380px] sm:h-[440px] bg-slate-100"></div>
 
                 <div class="absolute bottom-4 left-4 z-20 bg-white/95 backdrop-blur-md p-3.5 rounded-xl shadow-lg border border-slate-200 max-w-xs text-xs space-y-2">
-                    <div class="font-bold text-slate-800 border-b border-slate-100 pb-1">Keterangan Peta & Heatmap</div>
+                    <div class="font-bold text-slate-800 border-b border-slate-100 pb-1">Keterangan Peta & Zona Serapan</div>
                     <div class="flex items-center gap-2">
                         <span class="w-3 h-3 rounded-full bg-rose-600 ring-4 ring-rose-500/20 shrink-0"></span>
                         <span class="text-slate-600">Anomali Audit (Serapan >20 poin di atas fisik)</span>
@@ -473,20 +478,19 @@
                         <i data-lucide="x" class="w-5 h-5"></i>
                     </button>
                 </div>
-                <p class="text-xs text-slate-300 mt-1">Masukkan password akses untuk membuka panel pengelola instansi.</p>
+                <p class="text-xs text-slate-300 mt-1">Masukkan password akses (default: <b>admin123</b>) untuk membuka panel instansi.</p>
             </div>
 
             <form onsubmit="handleLogin(event)" class="p-6 space-y-4">
                 <div>
                     <label class="block text-xs font-semibold text-slate-700 mb-1">Password Akses</label>
-                    <input type="password" id="login-password" required placeholder="Masukkan password" class="w-full px-3.5 py-2 text-sm border border-slate-200 rounded-xl focus:outline-none focus:border-teal-600">
+                    <input type="password" id="login-password" required placeholder="Masukkan password (admin123)" class="w-full px-3.5 py-2 text-sm border border-slate-200 rounded-xl focus:outline-none focus:border-teal-600">
                 </div>
                 <div class="pt-2 flex items-center justify-end gap-2">
                     <button type="button" onclick="closeLoginModal()" class="px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold rounded-xl transition cursor-pointer">
                         Batal
                     </button>
-                    <button type="submit" class="px-5 py-2 bg-teal-600 hover:bg-teal-700 text-white text-xs font-semibold rounded-xl shadow-md transition cursor-pointer flex items-center gap-1.5">
-                        <i data-lucide="log-in" class="w-3.5 h-3.5"></i>
+                    <button type="submit" class="px-5 py-2 bg-teal-600 hover:bg-teal-700 text-white text-xs font-semibold rounded-xl shadow-sm transition cursor-pointer">
                         Masuk Panel
                     </button>
                 </div>
@@ -494,138 +498,262 @@
         </div>
     </div>
 
-    <!-- JAVASCRIPT LOGIC -->
+    <!-- JAVASCRIPT UTAMA & INISIALISASI PETA -->
     <script>
-        let isInstansiLoggedIn = false;
-
+        // ==========================================
+        // 1. DATA DUMMY LAPORAN & PROYEK (SURABAYA)
+        // ==========================================
         let reportsData = [
             {
-                id: 'TL-2026-001',
-                tanggal: '20 Okt 2026',
+                id: 'TL-2026-084',
+                tanggal: '28 Nov 2026',
                 tahun: '2026',
-                judul: 'Perbaikan Aspal Berlubang di Jalur Lambat Arteri Utara',
+                judul: 'Jalan Berlubang Parah di Koridor Ahmad Yani',
                 instansi: 'Dinas PU Bina Marga',
-                lokasi: 'Jl. Arteri Utara KM 4, Surabaya',
-                pelapor: 'Anonim (Terverifikasi)',
-                status: 'Selesai',
-                deskripsi: 'Terdapat 4 titik lubang cukup dalam di lajur kiri yang membahayakan pengendara motor saat hujan.',
-                tanggapan: 'Tim Unit Reaksi Cepat (URC) Bina Marga telah melakukan penambalan aspal hotmix pada 24 Okt 2026.'
-            },
-            {
-                id: 'TL-2026-002',
-                tanggal: '26 Okt 2026',
-                tahun: '2026',
-                judul: 'Penambahan Fasilitas Tempat Sampah Pilah di Taman Kota',
-                instansi: 'Dinas Lingkungan Hidup',
-                lokasi: 'Area Ruang Hijau Kota Sektor Selatan',
-                pelapor: 'Budi Santoso',
+                lokasi: 'Jl. Ahmad Yani, Wonocolo, Surabaya',
                 status: 'Sedang ditindaklanjuti',
-                deskripsi: 'Progres fisik taman sudah terlihat, namun tempat sampah terpilah belum terpasang di area bermain.',
-                tanggapan: 'Pengadaan 12 unit tempat sampah terpilah sedang dalam tahap pengiriman dari vendor.'
+                pelapor: 'Pelapor Anonim',
+                deskripsi: 'Terdapat lubang sedalam ±15 cm di jalur lambat arah bundaran Waru yang membahayakan pengendara motor saat hujan.',
+                tanggapan: 'Tim URC Bina Marga telah melakukan survei lokasi dan menjadwalkan penambalan aspal hotmix malam ini.'
             },
             {
-                id: 'TL-2026-003',
-                tanggal: '02 Nov 2026',
+                id: 'TL-2026-083',
+                tanggal: '25 Nov 2026',
                 tahun: '2026',
-                judul: 'Mesin Kios Antrean Puskesmas Sering Error Meski Anggaran Sudah Cair 91%',
+                judul: 'Antrean Pendaftaran Puskesmas Ketintang Lama',
                 instansi: 'Dinas Kesehatan',
-                lokasi: 'Puskesmas Kecamatan Sukolilo',
-                pelapor: 'Anonim (Whistleblower)',
-                status: 'Belum direspons',
-                deskripsi: 'Serapan anggaran digitalisasi antrean sudah mencapai Rp 3,1 Miliar, tetapi di lapangan baru terpasang 2 unit.',
-                tanggapan: 'Menunggu klarifikasi resmi dari PPK Dinas Kesehatan.'
+                lokasi: 'Puskesmas Ketintang, Gayungan, Surabaya',
+                status: 'Selesai',
+                pelapor: 'Rina Marlina',
+                deskripsi: 'Sistem antrean daring sempat mengalami gangguan sehingga lansia menunggu lebih dari 1,5 jam di loket.',
+                tanggapan: 'Server antrean telah diperbarui dan loket prioritas lansia sudah dioperasikan kembali secara normal.'
             },
             {
-                id: 'TL-2026-004',
-                tanggal: '07 Nov 2026',
+                id: 'TL-2026-082',
+                tanggal: '21 Nov 2026',
                 tahun: '2026',
-                judul: 'Drainase Samping Proyek Jalan Belum Dibersihkan dari Sisa Material',
-                instansi: 'Dinas PU Bina Marga',
-                lokasi: 'Simpang Tiga Arteri Utara',
-                pelapor: 'Anonim',
+                judul: 'Tumpukan Sampah Liar di Bantaran Sungai Jagir',
+                instansi: 'Dinas Lingkungan Hidup',
+                lokasi: 'Jl. Jagir Wonokromo, Surabaya',
                 status: 'Belum direspons',
-                deskripsi: 'Sisa kerikil dan pasir proyek menumpuk di mulut saluran air sehingga berpotensi menyumbat aliran.',
-                tanggapan: 'Laporan telah diteruskan ke pengawas lapangan.'
+                pelapor: 'Pelapor Anonim',
+                deskripsi: 'Sampah rumah tangga menumpuk di sisi barat jembatan sehingga menimbulkan bau menyengat.',
+                tanggapan: 'Menunggu verifikasi dan penjadwalan armada pengangkut dari dinas terkait.'
+            },
+            {
+                id: 'TL-2026-081',
+                tanggal: '18 Nov 2026',
+                tahun: '2026',
+                judul: 'Lampu Lalu Lintas Simpang Dharmahusada Berkedip Kuning',
+                instansi: 'Dinas Perhubungan',
+                lokasi: 'Simpang Dharmahusada - Kertajaya, Surabaya',
+                status: 'Belum direspons',
+                pelapor: 'Pelapor Anonim',
+                deskripsi: 'APILL tidak berfungsi normal sejak pagi hari sehingga memicu kemacetan saat jam berangkat kerja.',
+                tanggapan: 'Menunggu penugasan teknisi lapangan Dishub.'
             }
         ];
 
         const projectsData = [
             {
                 id: 'PRJ-01',
-                nama: 'Rehabilitasi Jalan Arteri Utara',
+                nama: 'Revitalisasi Saluran Drainase & Box Culvert Ketintang',
                 instansi: 'Dinas PU Bina Marga',
-                diperbarui: '5 Nov 2026',
-                targetSelesai: '20 Des 2026',
-                anggaranTerserap: 8200000000,
-                anggaranTotal: 12500000000,
-                progresFisik: 68,
-                lat: -7.2458,
-                lng: 112.7378,
-                voteYa: 42,
-                voteTidak: 3,
-                userVoted: null,
-                buktiFoto: [
-                    { url: 'https://placehold.co/600x360/0f293a/ffffff?text=Pengaspalan+Lapis+Pondasi+(68%25)', caption: 'Pengaspalan lapisan AC-BC sepanjang 2,4 km.', tanggal: '05 Nov 2026' }
-                ],
-                timeline: [
-                    { tanggal: '15 Sep 2026', fisik: '20%', anggaran: '25%', ket: 'Pencairan uang muka & mobilisasi alat.' },
-                    { tanggal: '05 Nov 2026', fisik: '68%', anggaran: '65.6%', ket: 'Pengaspalan tahap pertama selesai.' }
-                ]
+                lokasi: 'Ketintang, Kec. Gayungan, Surabaya',
+                pagu: 8500000000,
+                terserap: 6800000000,
+                serapanPersen: 80,
+                fisikPersen: 52, // Selisih 28 poin -> Anomali Audit!
+                lat: -7.3114,
+                lng: 112.7289,
+                keterangan: 'Pencairan termin ke-3 telah dilakukan sebesar 80%, namun progres galian dan pemasangan box culvert baru mencapai 52% karena kendala utilitas pipa bawah tanah.'
             },
             {
                 id: 'PRJ-02',
-                nama: 'Digitalisasi Antrean Puskesmas',
+                nama: 'Pembangunan Gedung Rawat Jalan RSUD Surabaya Timur',
                 instansi: 'Dinas Kesehatan',
-                diperbarui: '8 Nov 2026',
-                targetSelesai: '31 Jan 2027',
-                anggaranTerserap: 3100000000,
-                anggaranTotal: 3400000000,
-                progresFisik: 41,
-                lat: -7.2892,
-                lng: 112.7850,
-                voteYa: 6,
-                voteTidak: 29,
-                userVoted: null,
-                buktiFoto: [
-                    { url: 'https://placehold.co/600x360/991b1b/ffffff?text=Perangkat+Kios+Belum+Lengkap', caption: 'Baru 6 dari 15 Puskesmas yang menerima perangkat.', tanggal: '08 Nov 2026' }
-                ],
-                timeline: [
-                    { tanggal: '22 Okt 2026', fisik: '30%', anggaran: '75%', ket: 'Termin kedua dicairkan.' },
-                    { tanggal: '08 Nov 2026', fisik: '41%', anggaran: '91.2%', ket: 'PERINGATAN: Serapan melampaui progres fisik 50,2 poin.' }
-                ]
+                lokasi: 'Gunung Anyar, Surabaya',
+                pagu: 6200000000,
+                terserap: 2976000000,
+                serapanPersen: 48,
+                fisikPersen: 45,
+                lat: -7.3356,
+                lng: 112.7854,
+                keterangan: 'Pekerjaan struktur lantai 2 dan instalasi kelistrikan berjalan sesuai kurva-S perencanaan.'
             },
             {
                 id: 'PRJ-03',
-                nama: 'Pembangunan Ruang Hijau Kota',
+                nama: 'Pengadaan Sensor Kualitas Udara & Taman Kota Keputih',
                 instansi: 'Dinas Lingkungan Hidup',
-                diperbarui: '1 Nov 2026',
-                targetSelesai: '15 Des 2026',
-                anggaranTerserap: 1900000000,
-                anggaranTotal: 6800000000,
-                progresFisik: 30,
-                lat: -7.3125,
-                lng: 112.7310,
-                voteYa: 19,
-                voteTidak: 1,
-                userVoted: null,
-                buktiFoto: [
-                    { url: 'https://placehold.co/600x360/065f46/ffffff?text=Penataan+Lahan+%26+Pohon+Peneduh', caption: 'Penanaman 120 bibit pohon tabebuya.', tanggal: '01 Nov 2026' }
-                ],
-                timeline: [
-                    { tanggal: '01 Nov 2026', fisik: '30%', anggaran: '27.9%', ket: 'Penanaman vegetasi berjalan lancar.' }
-                ]
+                lokasi: 'Keputih, Kec. Sukolilo, Surabaya',
+                pagu: 4500000000,
+                terserap: 2025000000,
+                serapanPersen: 45,
+                fisikPersen: 42,
+                lat: -7.2918,
+                lng: 112.8012,
+                keterangan: 'Instalasi stasiun pemantau udara otomatis dan penataan jalur pedestrian tahap pertama.'
+            },
+            {
+                id: 'PRJ-04',
+                nama: 'Modernisasi Halte & Integrasi Feeder WiraWiri Koridor Barat',
+                instansi: 'Dinas Perhubungan',
+                lokasi: 'Jl. Mayjen Sungkono, Dukuh Pakis, Surabaya',
+                pagu: 3500000000,
+                terserap: 1400000000,
+                serapanPersen: 40,
+                fisikPersen: 38,
+                lat: -7.2892,
+                lng: 112.7124,
+                keterangan: 'Pemasangan papan informasi kedatangan armada real-time dan ramp ramah disabilitas.'
             }
         ];
 
+        let isAuthenticated = false;
+        let map = null;
+        let markersLayer = null;
+
+        // ==========================================
+        // 2. INISIALISASI PETA INTERAKTIF (LEAFLET)
+        // ==========================================
+        function initMap() {
+            const mapContainer = document.getElementById('map');
+            if (!mapContainer || typeof L === 'undefined') {
+                console.error('Leaflet gagal dimuat atau kontainer #map tidak ditemukan.');
+                return;
+            }
+
+            // Inisialisasi peta berpusat di Surabaya
+            map = L.map('map', {
+                center: [-7.2950, 112.7521],
+                zoom: 12,
+                scrollWheelZoom: false
+            });
+
+            // Tile Layer Peta (CartoDB Positron agar bersih & modern)
+            L.tileLayer('https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png', {
+                attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> &copy; <a href="https://carto.com/">CARTO</a>',
+                subdomains: 'abcd',
+                maxZoom: 19
+            }).addTo(map);
+
+            markersLayer = L.layerGroup().addTo(map);
+            renderMapMarkers('all');
+
+            // Pastikan ukuran peta terkalibrasi sempurna setelah render DOM
+            setTimeout(() => {
+                map.invalidateSize();
+            }, 300);
+        }
+
+        function renderMapMarkers(filterType = 'all') {
+            if (!map || !markersLayer) return;
+            markersLayer.clearLayers();
+
+            const bounds = [];
+
+            projectsData.forEach(proj => {
+                const diff = proj.serapanPersen - proj.fisikPersen;
+                const isAudit = diff > 20;
+
+                if (filterType === 'audit' && !isAudit) return;
+                if (filterType === 'normal' && isAudit) return;
+
+                const colorHex = isAudit ? '#e11d48' : '#0d9488'; // rose-600 vs teal-600
+                const ringClass = isAudit ? 'bg-rose-500' : 'bg-teal-500';
+                const dotClass = isAudit ? 'bg-rose-600' : 'bg-teal-600';
+
+                // Lingkaran zona intensitas serapan anggaran
+                L.circle([proj.lat, proj.lng], {
+                    color: colorHex,
+                    fillColor: colorHex,
+                    fillOpacity: 0.14,
+                    weight: 1,
+                    radius: isAudit ? 950 : 700
+                }).addTo(markersLayer);
+
+                // Marker Pin Kustom dengan efek pulse
+                const customIcon = L.divIcon({
+                    className: 'custom-div-icon',
+                    html: `
+                        <div class="relative flex items-center justify-center w-8 h-8 -ml-2 -mt-2">
+                            <span class="absolute w-7 h-7 rounded-full ${ringClass} opacity-40 marker-pulse"></span>
+                            <span class="relative w-4 h-4 rounded-full ${dotClass} border-2 border-white shadow-md"></span>
+                        </div>
+                    `,
+                    iconSize: [16, 16],
+                    iconAnchor: [8, 8]
+                });
+
+                const statusBadge = isAudit
+                    ? `<span class="inline-block px-2 py-0.5 text-[11px] font-bold rounded-full bg-rose-100 text-rose-700">Anomali Audit (+${diff} poin)</span>`
+                    : `<span class="inline-block px-2 py-0.5 text-[11px] font-bold rounded-full bg-emerald-100 text-emerald-700">Progres Sesuai Target</span>`;
+
+                const popupHTML = `
+                    <div class="p-1 min-w-[230px] font-sans">
+                        <div class="mb-1.5">${statusBadge}</div>
+                        <h4 class="font-bold text-sm text-slate-900 leading-snug">${proj.nama}</h4>
+                        <p class="text-xs text-slate-500 mt-0.5 mb-2.5">${proj.lokasi}</p>
+                        <div class="space-y-1.5 text-xs border-t border-slate-100 pt-2">
+                            <div class="flex justify-between">
+                                <span class="text-slate-500">Serapan Anggaran:</span>
+                                <span class="font-bold text-[#0f293a]">${proj.serapanPersen}% (${formatRupiah(proj.terserap)})</span>
+                            </div>
+                            <div class="flex justify-between">
+                                <span class="text-slate-500">Progres Fisik:</span>
+                                <span class="font-bold text-teal-700">${proj.fisikPersen}%</span>
+                            </div>
+                        </div>
+                        <button onclick="openProjectModal('${proj.id}')" class="mt-3 w-full py-1.5 px-3 bg-[#0f293a] hover:bg-slate-800 text-white text-xs font-semibold rounded-lg transition cursor-pointer">
+                            Lihat Rincian Audit
+                        </button>
+                    </div>
+                `;
+
+                const marker = L.marker([proj.lat, proj.lng], { icon: customIcon })
+                    .bindPopup(popupHTML)
+                    .addTo(markersLayer);
+
+                bounds.push([proj.lat, proj.lng]);
+            });
+
+            if (bounds.length > 0) {
+                map.fitBounds(bounds, { padding: [50, 50], maxZoom: 13 });
+            }
+        }
+
+        function filterMapMarkers(type) {
+            // Update gaya tombol filter peta
+            document.querySelectorAll('.map-filter-btn').forEach(btn => {
+                btn.classList.remove('bg-[#0f293a]', 'text-white', 'font-semibold');
+            });
+
+            const activeBtn = document.getElementById(`map-filter-${type}`);
+            if (activeBtn) {
+                activeBtn.classList.add('bg-[#0f293a]', 'text-white', 'font-semibold');
+            }
+
+            renderMapMarkers(type);
+        }
+
+        // ==========================================
+        // 3. RENDER TABEL LAPORAN, PROYEK & STATISTIK
+        // ==========================================
         function formatRupiah(angka) {
             return 'Rp ' + angka.toLocaleString('id-ID');
         }
 
-        function getSerapanPersen(item) {
-            return Number(((item.anggaranTerserap / item.anggaranTotal) * 100).toFixed(1));
+        function getStatusBadge(status) {
+            if (status === 'Selesai') {
+                return `<span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200"><span class="w-1.5 h-1.5 rounded-full bg-emerald-600"></span>Selesai</span>`;
+            }
+            if (status === 'Sedang ditindaklanjuti') {
+                return `<span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-amber-50 text-amber-700 border border-amber-200"><span class="w-1.5 h-1.5 rounded-full bg-amber-500"></span>Sedang ditindaklanjuti</span>`;
+            }
+            return `<span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-rose-50 text-rose-700 border border-rose-200"><span class="w-1.5 h-1.5 rounded-full bg-rose-600"></span>Belum direspons</span>`;
         }
 
-        function updateStatistics() {
+        function updateStats() {
             const total = reportsData.length;
             const selesai = reportsData.filter(r => r.status === 'Selesai').length;
             const proses = reportsData.filter(r => r.status === 'Sedang ditindaklanjuti').length;
@@ -639,72 +767,218 @@
             document.getElementById('stat-persen').textContent = persen + '%';
         }
 
-        function getStatusBadge(status) {
-            if (status === 'Selesai') {
-                return `<span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200"><span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span> Selesai</span>`;
-            } else if (status === 'Sedang ditindaklanjuti') {
-                return `<span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-amber-50 text-amber-700 border border-amber-200"><span class="w-1.5 h-1.5 rounded-full bg-amber-500"></span> Sedang ditindaklanjuti</span>`;
-            } else {
-                return `<span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-rose-50 text-rose-700 border border-rose-200"><span class="w-1.5 h-1.5 rounded-full bg-rose-500"></span> Belum direspons</span>`;
-            }
-        }
-
         function filterReports() {
-            const query = document.getElementById('filter-search').value.toLowerCase();
+            const search = document.getElementById('filter-search').value.toLowerCase();
             const instansi = document.getElementById('filter-instansi').value;
             const status = document.getElementById('filter-status').value;
             const tahun = document.getElementById('filter-tahun').value;
 
             const filtered = reportsData.filter(item => {
-                const matchSearch = item.judul.toLowerCase().includes(query) || item.id.toLowerCase().includes(query) || item.lokasi.toLowerCase().includes(query);
+                const matchSearch = item.judul.toLowerCase().includes(search) || item.id.toLowerCase().includes(search);
                 const matchInstansi = instansi === 'all' || item.instansi === instansi;
                 const matchStatus = status === 'all' || item.status === status;
                 const matchTahun = tahun === 'all' || item.tahun === tahun;
                 return matchSearch && matchInstansi && matchStatus && matchTahun;
             });
 
-            renderReportsTable(filtered);
-        }
-
-        function renderReportsTable(list) {
+            document.getElementById('report-count-badge').textContent = `${filtered.length} Laporan`;
             const tbody = document.getElementById('reports-table-body');
-            document.getElementById('report-count-badge').textContent = `${list.length} Laporan`;
 
-            if (list.length === 0) {
-                tbody.innerHTML = `<tr><td colspan="6" class="py-10 text-center text-slate-500">Tidak ditemukan laporan yang sesuai.</td></tr>`;
+            if (filtered.length === 0) {
+                tbody.innerHTML = `<tr><td colspan="6" class="py-8 text-center text-slate-400 text-sm">Tidak ada laporan yang sesuai dengan filter pencarian.</td></tr>`;
                 return;
             }
 
-            tbody.innerHTML = list.map(rep => `
+            tbody.innerHTML = filtered.map(item => `
                 <tr class="hover:bg-slate-50/90 transition">
-                    <td class="py-3.5 px-5 font-mono text-xs font-semibold text-slate-600">${rep.id}</td>
-                    <td class="py-3.5 px-4 text-xs text-slate-500 whitespace-nowrap">${rep.tanggal}</td>
-                    <td class="py-3.5 px-4">
-                        <div class="font-semibold text-slate-800 line-clamp-1">${rep.judul}</div>
-                        <div class="text-xs text-slate-400 mt-0.5">${rep.lokasi}</div>
-                    </td>
-                    <td class="py-3.5 px-4 text-xs font-medium text-slate-600 whitespace-nowrap">${rep.instansi}</td>
-                    <td class="py-3.5 px-4 whitespace-nowrap">${getStatusBadge(rep.status)}</td>
+                    <td class="py-3.5 px-5 font-mono text-xs font-semibold text-teal-700">${item.id}</td>
+                    <td class="py-3.5 px-4 text-xs text-slate-500 whitespace-nowrap">${item.tanggal}</td>
+                    <td class="py-3.5 px-4 font-medium text-slate-900">${item.judul}</td>
+                    <td class="py-3.5 px-4 text-xs text-slate-600">${item.instansi}</td>
+                    <td class="py-3.5 px-4 whitespace-nowrap">${getStatusBadge(item.status)}</td>
                     <td class="py-3.5 px-5 text-right whitespace-nowrap">
-                        <button onclick="openReportDetailModal('${rep.id}')" class="px-3.5 py-1.5 bg-[#0f293a] hover:bg-teal-700 text-white text-xs font-semibold rounded-lg transition cursor-pointer">Lihat Detail</button>
+                        <button onclick="openReportModal('${item.id}')" class="px-3 py-1.5 text-xs font-semibold text-[#0f293a] bg-slate-100 hover:bg-slate-200 rounded-lg transition cursor-pointer">
+                            Detail
+                        </button>
                     </td>
                 </tr>
             `).join('');
         }
 
+        function renderProjects() {
+            const grid = document.getElementById('projects-grid');
+            grid.innerHTML = projectsData.map(proj => {
+                const diff = proj.serapanPersen - proj.fisikPersen;
+                const isAudit = diff > 20;
+
+                return `
+                    <div class="bg-white rounded-2xl p-5 sm:p-6 border ${isAudit ? 'border-rose-200 ring-1 ring-rose-500/10' : 'border-slate-200/80'} shadow-sm flex flex-col justify-between space-y-4">
+                        <div class="space-y-2">
+                            <div class="flex items-start justify-between gap-3">
+                                <span class="text-xs font-semibold text-teal-700 bg-teal-50 px-2.5 py-0.5 rounded-md">${proj.instansi}</span>
+                                ${isAudit 
+                                    ? `<span class="text-xs font-bold text-rose-700 bg-rose-50 border border-rose-200 px-2.5 py-0.5 rounded-full flex items-center gap-1"><i data-lucide="alert-triangle" class="w-3.5 h-3.5"></i> Perlu Diaudit (+${diff} poin)</span>`
+                                    : `<span class="text-xs font-semibold text-emerald-700 bg-emerald-50 px-2.5 py-0.5 rounded-full">Normal</span>`
+                                }
+                            </div>
+                            <h3 class="font-display font-bold text-lg text-slate-900 leading-snug">${proj.nama}</h3>
+                            <p class="text-xs text-slate-500 flex items-center gap-1">
+                                <i data-lucide="map-pin" class="w-3.5 h-3.5 text-slate-400"></i> ${proj.lokasi}
+                            </p>
+                        </div>
+
+                        <div class="space-y-3 pt-2">
+                            <div>
+                                <div class="flex justify-between text-xs mb-1">
+                                    <span class="font-medium text-slate-600">Serapan Anggaran (${formatRupiah(proj.terserap)})</span>
+                                    <span class="font-bold text-[#0f293a]">${proj.serapanPersen}%</span>
+                                </div>
+                                <div class="w-full h-2.5 bg-slate-100 rounded-full overflow-hidden">
+                                    <div class="h-full bg-[#0f293a] rounded-full" style="width: ${proj.serapanPersen}%"></div>
+                                </div>
+                            </div>
+
+                            <div>
+                                <div class="flex justify-between text-xs mb-1">
+                                    <span class="font-medium text-slate-600">Progres Fisik Lapangan</span>
+                                    <span class="font-bold ${isAudit ? 'text-rose-600' : 'text-teal-700'}">${proj.fisikPersen}%</span>
+                                </div>
+                                <div class="w-full h-2.5 bg-slate-100 rounded-full overflow-hidden">
+                                    <div class="h-full ${isAudit ? 'bg-rose-500' : 'bg-teal-600'} rounded-full" style="width: ${proj.fisikPersen}%"></div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="pt-3 border-t border-slate-100 flex items-center justify-between text-xs">
+                            <span class="text-slate-500">Pagu: <strong class="text-slate-800">${formatRupiah(proj.pagu)}</strong></span>
+                            <button onclick="focusProjectOnMap(${proj.lat}, ${proj.lng})" class="text-teal-700 hover:text-teal-800 font-semibold flex items-center gap-1 cursor-pointer">
+                                <i data-lucide="navigation" class="w-3.5 h-3.5"></i> Lihat di Peta
+                            </button>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+            lucide.createIcons();
+        }
+
+        function focusProjectOnMap(lat, lng) {
+            const mapEl = document.getElementById('map');
+            mapEl.scrollIntoView({ behavior: 'smooth', block: 'center' });
+            if (map) {
+                setTimeout(() => {
+                    map.setView([lat, lng], 15);
+                }, 400);
+            }
+        }
+
+        // ==========================================
+        // 4. NAVIGASI TAB, FORM & PANEL INSTANSI
+        // ==========================================
+        function switchTab(tabName) {
+            if (tabName === 'panel' && !isAuthenticated) {
+                document.getElementById('login-modal').classList.remove('hidden');
+                document.getElementById('login-modal').classList.add('flex');
+                return;
+            }
+
+            ['dasbor', 'laporan', 'panel'].forEach(t => {
+                document.getElementById(`view-${t}`).classList.add('hidden');
+                const btn = document.getElementById(`tab-btn-${t}`);
+                btn.classList.remove('bg-white', 'text-[#0f293a]', 'shadow-md', 'font-semibold');
+                btn.classList.add('text-slate-200', 'hover:text-white', 'hover:bg-white/10', 'font-medium');
+            });
+
+            document.getElementById(`view-${tabName}`).classList.remove('hidden');
+            const activeBtn = document.getElementById(`tab-btn-${tabName}`);
+            activeBtn.classList.remove('text-slate-200', 'hover:text-white', 'hover:bg-white/10', 'font-medium');
+            activeBtn.classList.add('bg-white', 'text-[#0f293a]', 'shadow-md', 'font-semibold');
+
+            if (tabName === 'dasbor' && map) {
+                setTimeout(() => {
+                    map.invalidateSize();
+                }, 150);
+            }
+            if (tabName === 'panel') {
+                renderAdminTable();
+            }
+        }
+
+        function toggleReporterName() {
+            const isAnonim = document.getElementById('input-anonim').checked;
+            const wrapper = document.getElementById('reporter-name-wrapper');
+            wrapper.classList.toggle('hidden', isAnonim);
+        }
+
+        function handleCreateReport(e) {
+            e.preventDefault();
+            const judul = document.getElementById('input-judul').value.trim();
+            const instansi = document.getElementById('input-instansi').value;
+            const lokasi = document.getElementById('input-lokasi').value.trim();
+            const deskripsi = document.getElementById('input-deskripsi').value.trim();
+            const isAnonim = document.getElementById('input-anonim').checked;
+            const nama = document.getElementById('input-nama').value.trim() || 'Warga Surabaya';
+
+            const nextNum = 85 + reportsData.length;
+            const newReport = {
+                id: `TL-2026-0${nextNum}`,
+                tanggal: '02 Des 2026',
+                tahun: '2026',
+                judul,
+                instansi,
+                lokasi,
+                status: 'Belum direspons',
+                pelapor: isAnonim ? 'Pelapor Anonim' : nama,
+                deskripsi,
+                tanggapan: 'Laporan baru diterima sistem dan menunggu disposisi instansi terkait.'
+            };
+
+            reportsData.unshift(newReport);
+            updateStats();
+            filterReports();
+            e.target.reset();
+            toggleReporterName();
+            switchTab('dasbor');
+            showToast(`Laporan berhasil dikirim dengan Nomor Tiket ${newReport.id}`);
+        }
+
+        function handleLogin(e) {
+            e.preventDefault();
+            const pwd = document.getElementById('login-password').value;
+            if (pwd === 'admin123') {
+                isAuthenticated = true;
+                closeLoginModal();
+                switchTab('panel');
+                showToast('Berhasil masuk ke Panel Instansi.');
+            } else {
+                showToast('Password salah! Gunakan: admin123', true);
+            }
+        }
+
+        function closeLoginModal() {
+            document.getElementById('login-modal').classList.add('hidden');
+            document.getElementById('login-modal').classList.remove('flex');
+            document.getElementById('login-password').value = '';
+        }
+
+        function handleLogout() {
+            isAuthenticated = false;
+            switchTab('dasbor');
+            showToast('Anda telah keluar dari Panel Instansi.');
+        }
+
         function renderAdminTable() {
             const tbody = document.getElementById('admin-reports-body');
-            tbody.innerHTML = reportsData.map(rep => `
-                <tr class="hover:bg-slate-50">
-                    <td class="py-3.5 px-5 font-mono text-xs font-semibold text-slate-600">${rep.id}</td>
-                    <td class="py-3.5 px-4 font-medium text-slate-800">${rep.judul}</td>
-                    <td class="py-3.5 px-4 text-xs text-slate-600">${rep.instansi}</td>
-                    <td class="py-3.5 px-4">${getStatusBadge(rep.status)}</td>
+            tbody.innerHTML = reportsData.map(item => `
+                <tr>
+                    <td class="py-3.5 px-5 font-mono text-xs font-semibold text-teal-700">${item.id}</td>
+                    <td class="py-3.5 px-4 font-medium text-slate-900">${item.judul}</td>
+                    <td class="py-3.5 px-4 text-xs text-slate-600">${item.instansi}</td>
+                    <td class="py-3.5 px-4">${getStatusBadge(item.status)}</td>
                     <td class="py-3.5 px-5 text-right">
-                        <select onchange="updateReportStatus('${rep.id}', this.value)" class="px-3 py-1.5 text-xs font-semibold border border-slate-300 rounded-lg bg-white text-slate-700 cursor-pointer">
-                            <option value="Belum direspons" ${rep.status === 'Belum direspons' ? 'selected' : ''}>Belum direspons</option>
-                            <option value="Sedang ditindaklanjuti" ${rep.status === 'Sedang ditindaklanjuti' ? 'selected' : ''}>Sedang ditindaklanjuti</option>
-                            <option value="Selesai" ${rep.status === 'Selesai' ? 'selected' : ''}>Selesai</option>
+                        <select onchange="updateReportStatus('${item.id}', this.value)" class="px-3 py-1.5 text-xs bg-white border border-slate-200 rounded-lg font-medium text-slate-700 cursor-pointer">
+                            <option value="Belum direspons" ${item.status === 'Belum direspons' ? 'selected' : ''}>Belum direspons</option>
+                            <option value="Sedang ditindaklanjuti" ${item.status === 'Sedang ditindaklanjuti' ? 'selected' : ''}>Sedang ditindaklanjuti</option>
+                            <option value="Selesai" ${item.status === 'Selesai' ? 'selected' : ''}>Selesai</option>
                         </select>
                     </td>
                 </tr>
@@ -712,101 +986,102 @@
         }
 
         function updateReportStatus(id, newStatus) {
-            const idx = reportsData.findIndex(r => r.id === id);
-            if (idx !== -1) {
-                reportsData[idx].status = newStatus;
-                reportsData[idx].tanggapan = `Status diperbarui oleh admin ${reportsData[idx].instansi} menjadi "${newStatus}".`;
-                updateStatistics();
+            const target = reportsData.find(r => r.id === id);
+            if (target) {
+                target.status = newStatus;
+                target.tanggapan = `Status diperbarui oleh admin instansi menjadi "${newStatus}" pada 02 Des 2026.`;
+                updateStats();
                 filterReports();
                 renderAdminTable();
-                showToast(`Status tiket ${id} berhasil diubah menjadi "${newStatus}".`, 'success');
+                showToast(`Status tiket ${id} diperbarui menjadi ${newStatus}.`);
             }
         }
 
-        function renderProjects() {
-            const container = document.getElementById('projects-grid');
-            container.innerHTML = projectsData.map(prj => {
-                const serapanPersen = getSerapanPersen(prj);
-                const selisih = Math.round(serapanPersen - prj.progresFisik);
-                const isAuditNeeded = selisih > 20;
+        // ==========================================
+        // 5. MODAL DETAIL, CSV EXPORT & TOAST
+        // ==========================================
+        function openReportModal(id) {
+            const item = reportsData.find(r => r.id === id);
+            if (!item) return;
 
-                const cardClass = isAuditNeeded ? 'border-rose-300 ring-1 ring-rose-500/20 bg-white' : 'border-slate-200/90 bg-white';
-                const auditBadge = isAuditNeeded ? `<div class="mt-2.5 inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-rose-50 text-rose-700 border border-rose-200"><i data-lucide="alert-triangle" class="w-3.5 h-3.5 text-rose-600"></i>Perlu diaudit: serapan ${selisih} poin di atas progres</div>` : '';
-                const yaActive = prj.userVoted === 'ya' ? 'bg-emerald-600 text-white border-emerald-600' : 'bg-white hover:bg-emerald-50 text-slate-700 border-slate-200';
-                const tidakActive = prj.userVoted === 'tidak' ? 'bg-rose-600 text-white border-rose-600' : 'bg-white hover:bg-rose-50 text-slate-700 border-slate-200';
-
-                return `
-                <article class="rounded-2xl border ${cardClass} p-5 sm:p-6 shadow-sm hover:shadow-md transition flex flex-col justify-between space-y-5">
-                    <div>
-                        <div class="flex flex-wrap items-start justify-between gap-2">
-                            <div>
-                                <h3 class="font-display font-bold text-lg text-slate-900">${prj.nama}</h3>
-                                <p class="text-xs text-slate-500 mt-0.5">${prj.instansi} • diperbarui ${prj.diperbarui}</p>
-                            </div>
-                            <span class="text-xs font-medium px-2.5 py-1 rounded-lg bg-slate-100 text-slate-600">Target: ${prj.targetSelesai}</span>
-                        </div>
-                        ${auditBadge}
-                        <div class="mt-5 space-y-4">
-                            <div>
-                                <div class="flex items-baseline justify-between text-xs mb-1.5">
-                                    <span class="font-semibold text-slate-700">Anggaran terserap</span>
-                                    <span class="text-slate-500"><strong>${formatRupiah(prj.anggaranTerserap)}</strong> (${serapanPersen}%)</span>
-                                </div>
-                                <div class="w-full h-2.5 bg-slate-100 rounded-full overflow-hidden">
-                                    <div class="h-full rounded-full ${isAuditNeeded ? 'bg-rose-600' : 'bg-[#0f293a]'}" style="width: ${serapanPersen}%"></div>
-                                </div>
-                            </div>
-                            <div>
-                                <div class="flex items-baseline justify-between text-xs mb-1.5">
-                                    <span class="font-semibold text-slate-700">Progres fisik</span>
-                                    <span class="font-semibold text-teal-700">${prj.progresFisik}% selesai</span>
-                                </div>
-                                <div class="w-full h-2.5 bg-slate-100 rounded-full overflow-hidden">
-                                    <div class="h-full bg-teal-600 rounded-full" style="width: ${prj.progresFisik}%"></div>
-                                </div>
-                            </div>
-                        </div>
-                    </div>
-                    <div class="pt-4 border-t border-slate-100 space-y-3">
-                        <div class="flex flex-wrap items-center gap-2">
-                            <button onclick="openEvidenceModal('${prj.id}')" class="px-3 py-1.5 bg-[#0f293a] hover:bg-slate-800 text-white text-xs font-semibold rounded-xl transition cursor-pointer flex items-center gap-1.5"><i data-lucide="camera" class="w-3.5 h-3.5 text-teal-300"></i>Bukti Lapangan</button>
-                            <button onclick="openTimelineModal('${prj.id}')" class="px-3 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-semibold rounded-xl transition cursor-pointer flex items-center gap-1.5"><i data-lucide="history" class="w-3.5 h-3.5"></i>Riwayat Progres</button>
-                        </div>
-                        <div class="flex flex-wrap items-center justify-between gap-2 bg-slate-50 px-3.5 py-2.5 rounded-xl border border-slate-200/70">
-                            <span class="text-xs font-medium text-slate-600">Apakah progres sesuai lapangan?</span>
-                            <div class="flex items-center gap-1.5">
-                                <button onclick="voteProject('${prj.id}', 'ya')" class="px-2.5 py-1 rounded-lg border text-xs font-semibold cursor-pointer ${yaActive}">Ya (${prj.voteYa})</button>
-                                <button onclick="voteProject('${prj.id}', 'tidak')" class="px-2.5 py-1 rounded-lg border text-xs font-semibold cursor-pointer ${tidakActive}">Tidak (${prj.voteTidak})</button>
-                            </div>
-                        </div>
-                    </div>
-                </article>`;
-            }).join('');
-            lucide.createIcons();
+            document.getElementById('modal-badge').textContent = item.id;
+            document.getElementById('modal-title').textContent = item.judul;
+            document.getElementById('modal-body').innerHTML = `
+                <div class="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-slate-100">
+                    ${getStatusBadge(item.status)}
+                    <span class="text-xs text-slate-500">Dilaporkan pada ${item.tanggal} oleh <strong>${item.pelapor}</strong></span>
+                </div>
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs bg-slate-50 p-3.5 rounded-xl border border-slate-100">
+                    <div><span class="text-slate-400 block">Instansi Tujuan:</span><strong class="text-slate-800">${item.instansi}</strong></div>
+                    <div><span class="text-slate-400 block">Lokasi Kejadian:</span><strong class="text-slate-800">${item.lokasi}</strong></div>
+                </div>
+                <div>
+                    <h4 class="font-semibold text-slate-900 mb-1">Deskripsi Laporan Warga</h4>
+                    <p class="text-slate-600 leading-relaxed">${item.deskripsi}</p>
+                </div>
+                <div class="p-3.5 rounded-xl bg-teal-50/70 border border-teal-100">
+                    <h4 class="font-semibold text-teal-900 text-xs uppercase tracking-wider mb-1">Tanggapan & Tindak Lanjut Resmi</h4>
+                    <p class="text-teal-800 text-sm">${item.tanggapan}</p>
+                </div>
+            `;
+            showModal();
         }
 
-        function voteProject(projectId, choice) {
-            const prj = projectsData.find(p => p.id === projectId);
-            if (!prj || prj.userVoted === choice) return;
+        function openProjectModal(projId) {
+            const proj = projectsData.find(p => p.id === projId);
+            if (!proj) return;
 
-            if (prj.userVoted === 'ya') prj.voteYa--;
-            if (prj.userVoted === 'tidak') prj.voteTidak--;
-            if (choice === 'ya') prj.voteYa++;
-            if (choice === 'tidak') prj.voteTidak++;
-            prj.userVoted = choice;
-
-            renderProjects();
-            showToast('Terima kasih! Suara verifikasi Anda telah dicatat.', 'success');
+            const diff = proj.serapanPersen - proj.fisikPersen;
+            document.getElementById('modal-badge').textContent = proj.id;
+            document.getElementById('modal-title').textContent = proj.nama;
+            document.getElementById('modal-body').innerHTML = `
+                <div class="grid grid-cols-2 gap-3 text-xs bg-slate-50 p-3.5 rounded-xl border border-slate-100">
+                    <div><span class="text-slate-400 block">Pagu Anggaran:</span><strong class="text-slate-900 text-sm">${formatRupiah(proj.pagu)}</strong></div>
+                    <div><span class="text-slate-400 block">Realisasi Terserap:</span><strong class="text-teal-700 text-sm">${formatRupiah(proj.terserap)} (${proj.serapanPersen}%)</strong></div>
+                </div>
+                <div>
+                    <h4 class="font-semibold text-slate-900 mb-1">Catatan Evaluasi & Audit Lapangan</h4>
+                    <p class="text-slate-600 leading-relaxed">${proj.keterangan}</p>
+                </div>
+                ${diff > 20 ? `<div class="p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-800 text-xs"><strong>Peringatan Audit:</strong> Selisih serapan anggaran dan progres fisik mencapai <strong>${diff} poin</strong> (melebihi ambang batas toleransi 20 poin).</div>` : ''}
+            `;
+            showModal();
         }
 
-        function openModal(badge, title, bodyHTML) {
-            document.getElementById('modal-badge').textContent = badge;
-            document.getElementById('modal-title').textContent = title;
-            document.getElementById('modal-body').innerHTML = bodyHTML;
+        function openInfoModal(type) {
+            const contentMap = {
+                tentang: {
+                    badge: 'Profil Platform',
+                    title: 'Tentang TransparansiLayanan',
+                    body: '<p>TransparansiLayanan adalah platform keterbukaan data layanan publik yang menghubungkan aduan masyarakat langsung dengan realisasi anggaran proyek daerah secara terbuka.</p>'
+                },
+                metodologi: {
+                    badge: 'FAQ Audit',
+                    title: 'Metodologi Penandaan Anomali Anggaran',
+                    body: '<p>Sistem secara otomatis membandingkan persentase pencairan dana (serapan anggaran) dengan bobot progres fisik di lapangan. Jika selisih serapan lebih tinggi di atas <strong>20 poin</strong> dibanding progres fisik, proyek akan ditandai merah untuk audit prioritas.</p>'
+                },
+                kontak: {
+                    badge: 'Kontak',
+                    title: 'Hubungi Tim Pengelola Data',
+                    body: '<p>Untuk permintaan dataset terbuka (API / JSON) atau klarifikasi data instansi, hubungi <strong>opendata@transparansilayanan.go.id</strong>.</p>'
+                },
+                privasi: {
+                    badge: 'Privasi',
+                    title: 'Perlindungan Identitas Pelapor',
+                    body: '<p>Laporan yang dikirim dengan opsi Anonim (Whistleblower) tidak menyimpan alamat IP maupun identitas pribadi pelapor pada basis data publik maupun panel instansi.</p>'
+                }
+            };
+            const data = contentMap[type];
+            document.getElementById('modal-badge').textContent = data.badge;
+            document.getElementById('modal-title').textContent = data.title;
+            document.getElementById('modal-body').innerHTML = data.body;
+            showModal();
+        }
+
+        function showModal() {
             const modal = document.getElementById('global-modal');
             modal.classList.remove('hidden');
             modal.classList.add('flex');
-            lucide.createIcons();
         }
 
         function closeModal() {
@@ -815,209 +1090,40 @@
             modal.classList.remove('flex');
         }
 
-        function openReportDetailModal(id) {
-            const rep = reportsData.find(r => r.id === id);
-            if (!rep) return;
-            const html = `
-                <div class="grid grid-cols-2 gap-3 bg-slate-50 p-4 rounded-xl border border-slate-200 text-xs">
-                    <div><span class="text-slate-400 block">Nomor Tiket</span><span class="font-mono font-bold text-slate-800 text-sm">${rep.id}</span></div>
-                    <div><span class="text-slate-400 block">Status</span><div class="mt-0.5">${getStatusBadge(rep.status)}</div></div>
-                    <div><span class="text-slate-400 block">Instansi</span><span class="font-semibold text-slate-800">${rep.instansi}</span></div>
-                    <div><span class="text-slate-400 block">Pelapor</span><span class="font-semibold text-slate-800">${rep.pelapor}</span></div>
-                </div>
-                <div><h4 class="font-bold text-slate-800 text-xs uppercase mb-1">Lokasi Kejadian</h4><p class="text-slate-600">${rep.lokasi} • ${rep.tanggal}</p></div>
-                <div><h4 class="font-bold text-slate-800 text-xs uppercase mb-1">Detail Laporan</h4><p class="text-slate-700 bg-white p-3.5 rounded-xl border border-slate-200">${rep.deskripsi}</p></div>
-                <div><h4 class="font-bold text-teal-800 text-xs uppercase mb-1">Tanggapan Resmi</h4><div class="p-3.5 rounded-xl bg-teal-50 border border-teal-200 text-slate-800">${rep.tanggapan}</div></div>
-            `;
-            openModal('Detail Laporan', rep.judul, html);
-        }
-
-        function openEvidenceModal(projectId) {
-            const prj = projectsData.find(p => p.id === projectId);
-            if (!prj) return;
-            const photosHTML = prj.buktiFoto.map(f => `<div class="rounded-xl border border-slate-200 overflow-hidden bg-slate-50"><img src="${f.url}" class="w-full h-52 object-cover"><div class="p-3.5"><div class="text-[11px] font-semibold text-teal-700 mb-1">${f.tanggal}</div><p class="text-xs text-slate-700">${f.caption}</p></div></div>`).join('');
-            openModal('Bukti Dokumentasi', prj.nama, `<div class="grid gap-4">${photosHTML}</div>`);
-        }
-
-        function openTimelineModal(projectId) {
-            const prj = projectsData.find(p => p.id === projectId);
-            if (!prj) return;
-            const timelineHTML = prj.timeline.map((item, idx) => `
-                <div class="relative pl-6 pb-5 ${idx === prj.timeline.length - 1 ? '' : 'border-l-2 border-teal-200'}">
-                    <span class="absolute -left-[7px] top-1 w-3 h-3 rounded-full bg-teal-600"></span>
-                    <div class="flex justify-between text-xs font-bold text-slate-900"><span>${item.tanggal}</span><span>Fisik: ${item.fisik} | Serapan: ${item.anggaran}</span></div>
-                    <p class="text-xs text-slate-600 mt-1">${item.ket}</p>
-                </div>`).join('');
-            openModal('Riwayat Progres', prj.nama, `<div class="pl-2">${timelineHTML}</div>`);
-        }
-
-        function openInfoModal(type) {
-            const maps = {
-                tentang: { badge: 'Profil', title: 'Tentang TransparansiLayanan', body: 'Platform keterbukaan informasi anggaran dan pengawasan layanan publik berbasis partisipasi warga.' },
-                metodologi: { badge: 'FAQ', title: 'Metodologi Audit (> 20 Poin)', body: 'Sistem menandai proyek bila selisih serapan anggaran dan progres fisik melampaui 20 poin.' },
-                kontak: { badge: 'Bantuan', title: 'Hubungi Kami', body: 'Email: halo@transparansilayanan.go.id | Hotline: 0800-1-404-2026' }
-            };
-            const m = maps[type];
-            if (m) openModal(m.badge, m.title, `<p>${m.body}</p>`);
-        }
-
-        // Navigasi Tab dengan Keamanan Login Panel Instansi
-        function switchTab(tabName) {
-            if (tabName === 'panel' && !isInstansiLoggedIn) {
-                openLoginModal();
-                return;
-            }
-
-            ['dasbor', 'laporan', 'panel'].forEach(v => {
-                document.getElementById('view-' + v).classList.add('hidden');
-                const btn = document.getElementById('tab-btn-' + v);
-                if (btn) {
-                    btn.classList.remove('bg-white', 'text-[#0f293a]', 'shadow-md', 'font-semibold');
-                    btn.classList.add('text-slate-200', 'hover:bg-white/10', 'font-medium');
-                }
-            });
-
-            document.getElementById('view-' + tabName).classList.remove('hidden');
-            const activeBtn = document.getElementById('tab-btn-' + tabName);
-            if (activeBtn) {
-                activeBtn.classList.remove('text-slate-200', 'hover:bg-white/10', 'font-medium');
-                activeBtn.classList.add('bg-white', 'text-[#0f293a]', 'shadow-md', 'font-semibold');
-            }
-
-            if (tabName === 'dasbor' && leafletMap) {
-                setTimeout(() => leafletMap.invalidateSize(), 150);
-            }
-        }
-
-        // Modal Login Handlers
-        function openLoginModal() {
-            const modal = document.getElementById('login-modal');
-            modal.classList.remove('hidden');
-            modal.classList.add('flex');
-            document.getElementById('login-password').value = '';
-            lucide.createIcons();
-        }
-
-        function closeLoginModal() {
-            const modal = document.getElementById('login-modal');
-            modal.classList.add('hidden');
-            modal.classList.remove('flex');
-        }
-
-        function handleLogin(e) {
-            e.preventDefault();
-            const password = document.getElementById('login-password').value;
-            
-            if (password === 'admin123' || password === 'dinas2026') {
-                isInstansiLoggedIn = true;
-                closeLoginModal();
-                switchTab('panel');
-                showToast('Autentikasi berhasil! Selamat datang di Panel Instansi.', 'success');
-            } else {
-                showToast('Password salah! Coba lagi.', 'error');
-            }
-        }
-
-        function handleLogout() {
-            isInstansiLoggedIn = false;
-            switchTab('dasbor');
-            showToast('Anda telah keluar dari sesi Panel Instansi.', 'info');
-        }
-
-        function toggleReporterName() {
-            const isAnonim = document.getElementById('input-anonim').checked;
-            document.getElementById('reporter-name-wrapper').classList.toggle('hidden', isAnonim);
-        }
-
-        function handleCreateReport(e) {
-            e.preventDefault();
-            const newReport = {
-                id: 'TL-2026-00' + (reportsData.length + 1),
-                tanggal: new Date().toLocaleDateString('id-ID', { day: '2-digit', month: 'short', year: 'numeric' }),
-                tahun: '2026',
-                judul: document.getElementById('input-judul').value.trim(),
-                instansi: document.getElementById('input-instansi').value,
-                lokasi: document.getElementById('input-lokasi').value.trim(),
-                pelapor: document.getElementById('input-anonim').checked ? 'Anonim' : (document.getElementById('input-nama').value.trim() || 'Warga'),
-                status: 'Belum direspons',
-                deskripsi: document.getElementById('input-deskripsi').value.trim(),
-                tanggapan: 'Laporan baru diterima sistem dan menunggu verifikasi.'
-            };
-            reportsData.unshift(newReport);
-            updateStatistics();
-            filterReports();
-            renderAdminTable();
-            document.getElementById('form-buat-laporan').reset();
-            switchTab('dasbor');
-            showToast(`Laporan berhasil dikirim! Nomor Tiket: ${newReport.id}`, 'success');
-        }
-
         function exportToCSV() {
-            const headers = ['ID', 'Nama Proyek', 'Instansi', 'Target', 'Terserap', 'Total', 'Serapan (%)', 'Fisik (%)'];
-            const rows = projectsData.map(p => [p.id, `"${p.nama}"`, `"${p.instansi}"`, p.targetSelesai, p.anggaranTerserap, p.anggaranTotal, getSerapanPersen(p) + '%', p.progresFisik + '%'].join(','));
-            const csv = 'data:text/csv;charset=utf-8,' + [headers.join(','), ...rows].join('\n');
+            const headers = ['ID Tiket', 'Tanggal', 'Judul Laporan', 'Instansi', 'Lokasi', 'Status'];
+            const rows = reportsData.map(r => [r.id, r.tanggal, `"${r.judul}"`, `"${r.instansi}"`, `"${r.lokasi}"`, r.status]);
+            const csvContent = 'data:text/csv;charset=utf-8,' + [headers.join(','), ...rows.map(e => e.join(','))].join('\n');
+            const encodedUri = encodeURI(csvContent);
             const link = document.createElement('a');
-            link.setAttribute('href', encodeURI(csv));
-            link.setAttribute('download', 'TransparansiLayanan_Data.csv');
+            link.setAttribute('href', encodedUri);
+            link.setAttribute('download', 'data_transparansi_layanan_2026.csv');
             document.body.appendChild(link);
             link.click();
-            link.remove();
-            showToast('File CSV berhasil diunduh.', 'success');
+            document.body.removeChild(link);
+            showToast('Dataset CSV berhasil diunduh.');
         }
 
-        let leafletMap, markersLayer;
-        const mapPoints = [
-            ...projectsData.map(p => ({ ...p, serapan: getSerapanPersen(p), fisik: p.progresFisik, isAudit: (getSerapanPersen(p) - p.progresFisik) > 20 })),
-            { id: 'PRJ-04', nama: 'Modernisasi Halte', instansi: 'Dinas Perhubungan', lat: -7.2655, lng: 112.7485, serapan: 54.0, fisik: 52, isAudit: false }
-        ];
-
-        function initMap() {
-            leafletMap = L.map('map', { scrollWheelZoom: false }).setView([-7.2756, 112.7520], 12);
-            L.tileLayer('https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png', { attribution: '&copy; CARTO' }).addTo(leafletMap);
-            
-            [{ lat: -7.2892, lng: 112.7850, color: '#e11d48' }, { lat: -7.2458, lng: 112.7378, color: '#0d9488' }].forEach(z => {
-                L.circle([z.lat, z.lng], { color: z.color, fillOpacity: 0.2, radius: 1600 }).addTo(leafletMap);
-            });
-
-            markersLayer = L.layerGroup().addTo(leafletMap);
-            renderMapMarkers('all');
-        }
-
-        function renderMapMarkers(filterType) {
-            markersLayer.clearLayers();
-            mapPoints.filter(pt => filterType === 'audit' ? pt.isAudit : (filterType === 'normal' ? !pt.isAudit : true)).forEach(pt => {
-                const icon = L.divIcon({
-                    className: 'custom-div-icon',
-                    html: `<div style="background-color: ${pt.isAudit ? '#e11d48' : '#0d9488'};" class="w-5 h-5 rounded-full border-2 border-white shadow-md flex items-center justify-center text-white text-[10px] font-bold">${pt.isAudit ? '!' : '✓'}</div>`,
-                    iconSize: [28, 28], iconAnchor: [14, 14]
-                });
-                L.marker([pt.lat, pt.lng], { icon }).bindPopup(`<b>${pt.nama}</b><br>${pt.instansi}<br>Serapan: ${pt.serapan}% | Fisik: ${pt.fisik}%`).addTo(markersLayer);
-            });
-        }
-
-        function filterMapMarkers(type) {
-            document.querySelectorAll('.map-filter-btn').forEach(b => b.classList.remove('ring-2', 'ring-slate-400', 'font-bold'));
-            document.getElementById('map-filter-' + type)?.classList.add('ring-2', 'ring-slate-400', 'font-bold');
-            renderMapMarkers(type);
-        }
-
-        function showToast(message, type = 'info') {
+        function showToast(message, isError = false) {
             const container = document.getElementById('toast-container');
             const toast = document.createElement('div');
-            toast.className = `pointer-events-auto flex items-start gap-3 p-3.5 rounded-xl border-l-4 shadow-xl text-xs font-medium bg-slate-900 border-teal-500 text-white`;
-            toast.innerHTML = `<i data-lucide="check-circle-2" class="w-4 h-4 text-teal-400 shrink-0 mt-0.5"></i><div class="flex-1">${message}</div>`;
+            toast.className = `pointer-events-auto px-4 py-3 rounded-xl shadow-lg text-xs font-semibold text-white ${isError ? 'bg-rose-600' : 'bg-[#0f293a]'} border border-white/10 transition-all duration-300`;
+            toast.textContent = message;
             container.appendChild(toast);
-            lucide.createIcons();
-            setTimeout(() => { toast.style.opacity = '0'; setTimeout(() => toast.remove(), 300); }, 4000);
+            setTimeout(() => {
+                toast.remove();
+            }, 3500);
         }
 
-        window.addEventListener('DOMContentLoaded', () => {
-            updateStatistics();
+        // ==========================================
+        // 6. JALANKAN SAAT HALAMAN SELESAI DIMUAT
+        // ==========================================
+        document.addEventListener('DOMContentLoaded', () => {
+            lucide.createIcons();
+            updateStats();
             filterReports();
-            renderAdminTable();
             renderProjects();
             initMap();
-            lucide.createIcons();
         });
     </script>
 </body>
