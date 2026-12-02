@@ -971,54 +971,34 @@
             { id: 'PRJ-04', nama: 'Modernisasi Halte', instansi: 'Dinas Perhubungan', lat: -7.2655, lng: 112.7485, serapan: 54.0, fisik: 52, isAudit: false }
         ];
 
-        function initMap() {
-            leafletMap = L.map('map', { scrollWheelZoom: false }).setView([-7.2756, 112.7520], 12);
-            L.tileLayer('https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png', { attribution: '&copy; CARTO' }).addTo(leafletMap);
-            
-            [{ lat: -7.2892, lng: 112.7850, color: '#e11d48' }, { lat: -7.2458, lng: 112.7378, color: '#0d9488' }].forEach(z => {
-                L.circle([z.lat, z.lng], { color: z.color, fillOpacity: 0.2, radius: 1600 }).addTo(leafletMap);
-            });
+       function initMap() {
+    const mapContainer = document.getElementById('map');
+    if (!mapContainer || typeof L === 'undefined') {
+        console.error('Leaflet gagal dimuat atau kontainer #map tidak ditemukan.');
+        return;
+    }
 
-            markersLayer = L.layerGroup().addTo(leafletMap);
-            renderMapMarkers('all');
-        }
+    // Inisialisasi peta berpusat di Surabaya
+    map = L.map('map', {
+        center: [-7.2950, 112.7521],
+        zoom: 12,
+        scrollWheelZoom: false
+    });
 
-        function renderMapMarkers(filterType) {
-            markersLayer.clearLayers();
-            mapPoints.filter(pt => filterType === 'audit' ? pt.isAudit : (filterType === 'normal' ? !pt.isAudit : true)).forEach(pt => {
-                const icon = L.divIcon({
-                    className: 'custom-div-icon',
-                    html: `<div style="background-color: ${pt.isAudit ? '#e11d48' : '#0d9488'};" class="w-5 h-5 rounded-full border-2 border-white shadow-md flex items-center justify-center text-white text-[10px] font-bold">${pt.isAudit ? '!' : '✓'}</div>`,
-                    iconSize: [28, 28], iconAnchor: [14, 14]
-                });
-                L.marker([pt.lat, pt.lng], { icon }).bindPopup(`<b>${pt.nama}</b><br>${pt.instansi}<br>Serapan: ${pt.serapan}% | Fisik: ${pt.fisik}%`).addTo(markersLayer);
-            });
-        }
+    // MENGGANTI TILE LAYER KE OPENSTREETMAP STANDAR (Tanpa API Key)
+    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+        attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
+        maxZoom: 19
+    }).addTo(map);
 
-        function filterMapMarkers(type) {
-            document.querySelectorAll('.map-filter-btn').forEach(b => b.classList.remove('ring-2', 'ring-slate-400', 'font-bold'));
-            document.getElementById('map-filter-' + type)?.classList.add('ring-2', 'ring-slate-400', 'font-bold');
-            renderMapMarkers(type);
-        }
+    markersLayer = L.layerGroup().addTo(map);
+    renderMapMarkers('all');
 
-        function showToast(message, type = 'info') {
-            const container = document.getElementById('toast-container');
-            const toast = document.createElement('div');
-            toast.className = `pointer-events-auto flex items-start gap-3 p-3.5 rounded-xl border-l-4 shadow-xl text-xs font-medium bg-slate-900 border-teal-500 text-white`;
-            toast.innerHTML = `<i data-lucide="check-circle-2" class="w-4 h-4 text-teal-400 shrink-0 mt-0.5"></i><div class="flex-1">${message}</div>`;
-            container.appendChild(toast);
-            lucide.createIcons();
-            setTimeout(() => { toast.style.opacity = '0'; setTimeout(() => toast.remove(), 300); }, 4000);
-        }
-
-        window.addEventListener('DOMContentLoaded', () => {
-            updateStatistics();
-            filterReports();
-            renderAdminTable();
-            renderProjects();
-            initMap();
-            lucide.createIcons();
-        });
+    // Pastikan ukuran peta terkalibrasi sempurna setelah render DOM
+    setTimeout(() => {
+        map.invalidateSize();
+    }, 300);
+}
     </script>
 </body>
 </html>
